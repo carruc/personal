@@ -1,83 +1,86 @@
-# Pietro Carrucciu’s website
+# carruc.eu
 
-A Markdown-powered Eleventy site using the light [Clarity template](https://shikun.io/projects/clarity). The public site has an intro, a research/projects listing, and an article archive. No backend or CMS is required.
+Personal website of Pietro Carrucciu, built as a pure **Typst 0.15** multi-file bundle (`--features bundle,html --format bundle`).
 
-## Local development
+Every paper and article is authored once in `.typ` and compiled into both:
+- a clean HTML page (`/papers/<slug>/` or `/articles/<slug>/`) with native MathML equations, footnotes, and a Table of Contents, and
+- a typeset A4 PDF (`/papers/<slug>.pdf` or `/articles/<slug>.pdf`).
 
-Use Node.js 24 (Node 22 or newer is supported).
+No Node.js or external static site generator is required.
+
+## Requirements
+
+- [Typst 0.15.1](https://github.com/typst/typst/releases/tag/v0.15.1)
+- Python 3 (stdlib only, for `scripts/check.py`)
+
+## Local commands
 
 ```sh
-npm ci
-npm run dev
+make build   # compile production output into _site/
+make dev     # live-reload watch build (drafts excluded)
+make drafts  # live-reload watch build including drafts
+make check   # build + verify links, PDFs, XML feeds, and draft exclusion
+make clean   # remove _site/
 ```
 
-Open the local URL printed by Eleventy. Development excludes drafts and rebuilds when files change.
+## Project layout
 
-```sh
-npm run build  # production output in _site/
-npm run check  # build, internal links/assets, metadata, XML, output isolation
-npm test       # isolated content fixtures; does not change your content
-```
+- `site.typ` — root bundle manifest registering assets, pages, feeds, and paired PDFs
+- `lib/config.typ` — site metadata, primary/secondary links, date & slug helpers
+- `lib/components.typ` — dual-target helpers (`fig`, `tbl`, `diagram`, `callout`, `quote-block`, `sidenote`)
+- `lib/palettes.typ` — per-document light/dark color palettes (`default`, `craken`, `radar`, `botanical`, `studio`, `library`, or custom `(light: ..., dark: ...)`)
+- `lib/adapters/craken.typ` — target-aware adapter for native `@preview/craken-report:0.1.0` reports
+- `lib/html-layout.typ` — HTML shell, navigation, entry listings, article TOC, footnotes, and dynamic palette injection
+- `lib/pdf-layout.typ` — academic A4 PDF template (Libertinus Serif)
+- `lib/feeds.typ` — pure-Typst RSS 2.0 (`feed.xml`) and `sitemap.xml` generators
+- `content/home.typ` — homepage content
+- `content/papers/` — research papers and technical reports
+- `content/articles/` — essays, guides, and reading notes
+- `data/reading.json` — reading library read natively via Typst's `json()`
+- `static/` — CSS, minimal theme toggle JS, self-hosted fonts, figures, images, static PDFs
+- `scripts/check.py` — automated output integrity checker
 
-`_site/` and `node_modules/` are generated and ignored by Git. The production build cleans output automatically, including any previously previewed draft pages.
+## Adding a paper or article
 
-## Profile and navigation
+1. Create `content/papers/my-slug.typ` (or `content/articles/my-slug.typ`):
 
-Edit `src/index.md` for your introduction. Edit `src/_data/site.json` for your name, description, canonical domain, optional social preview image, and social links. Social links appear as Font Awesome icons beside the name in the top bar. Set each entry’s `icon` to its Font Awesome Free classes; omitted icons use a generic link. Accessible labels and tooltips use `label`. Set `header: false` to show a link only in the biography beneath the photo; `handle` sets its displayed text there. Empty social URLs are hidden. Add additional links to the `socials` array; use `mailto:you@example.com` for email. Existing GitHub, LinkedIn, and résumé links are retained.
+   ```typst
+   #import "/lib/components.typ": fig, tbl, diagram, callout, quote-block
 
-Shared navigation and metadata live in `src/_includes/base.njk`; shared detail pages in `detail.njk`. Clarity’s free styling is kept in `assets/stylesheets/main_free.css`, with personal-site adjustments in `assets/stylesheets/site.css`. Existing assets retain their `/assets/` URLs. The unused original Clarity demonstrations remain in the repository for reference.
+   #let meta = (
+     slug: "my-slug",
+     kind: "paper", // or "article"
+     title: "My Paper Title",
+     summary: "Short abstract shown in listings, metadata, and the PDF title block.",
+     date: datetime(year: 2026, month: 12, day: 25),
+     lang: "en-GB", // or "it"
+     authors: ("Pietro Carrucciu",),
+     draft: false,
+     auto-pdf: true,
+     links: (
+       // Optional: report, dataset, code, arxiv
+     ),
+   )
 
-## Articles
+   #let body = [
+     == Introduction
+     Prose, math $x_t in RR^d$, footnotes#footnote[Rendered as notes in HTML and footnotes in PDF.], and citations.
+   ]
+   ```
 
-Copy `examples/article.md` into `src/articles/your-slug.md`. The filename determines `/articles/your-slug/`.
+2. Import and add it to `all-papers` or `all-articles` in `site.typ`.
+3. Put any local figures in `static/figures/` and register them via `#asset(...)` in `site.typ` (referenced as `/assets/figures/...`).
+4. Run `make check` to build and verify.
 
-Required front matter: `title`, `summary`, and `date` (ISO `YYYY-MM-DD`). Optional: `draft` (default false), `image` (root-relative asset URL or HTTPS URL), `imageAlt`, `toc`, and `math` (both default false). Quote text containing YAML punctuation. Use a nonempty image description for meaningful images; omitted alt text marks a decorative image.
+## Native Typst reports & per-document palettes
 
-Write ordinary Markdown after the front matter. Fenced code blocks are highlighted during the build. With `toc: true`, headings produce a keyboard-accessible “On this page” list. With `math: true`, MathJax renders `$...$` and `$$...$$`; it is loaded only on opted-in pages. Articles are listed newest first and automatically added to `/feed.xml`.
+Any entry's `meta` can set `palette: "<preset>"` (or a custom `(light: (...), dark: (...))` dictionary of CSS token overrides) so opening that document shifts the site's light and dark color scheme automatically.
 
-## Research and projects
+Standalone Typst reports (like `content/papers/tortellmini/`) can be included directly via `body = include "report.typ"` with:
+- `pdf-template: "native"` — skips bundle PDF emission so `make build` compiles `content/papers/<slug>/report.typ` standalone (preserving its own cover, TOC, styles, and isolated labels/`@ref`s/bibliographies)
+- `asset-base: "/assets/papers/<slug>/"` — rewrites native `#image("figures/...")` calls to external bundled `<img>` assets in HTML mode
+- `heading-offset: 1` — maps top-level `= Section` headings to `<h2>` inside the web page shell
 
-Copy `examples/project.md` into `src/research/your-slug.md`. Required fields: `title` and `summary`. Optional fields: `draft`, `date` (for ordering), `image`, `imageAlt`, and `links` containing `paper`, `code`, `demo`, or other named links.
+## Deployment
 
-A Markdown body creates `/research/your-slug/`; leaving the body empty creates only a listing entry with its external links. Dated entries sort newest first; use dates when you want explicit ordering. Detail pages also support `toc` and `math`.
-
-## Drafts and publishing
-
-Examples are outside `src/` and never published. Copy one into the relevant content folder to start writing. `draft: true` entries are excluded from normal development and production. An explicit `SITE_PREVIEW=1 npx eleventy` build includes them for review with a draft banner and `noindex`; RSS and sitemap always omit drafts. Change to `draft: false` when ready. Production builds omit draft pages and their listing entries.
-
-There is no search, analytics, comments, or tag filtering. Empty listings show a short empty state until you publish content.
-
-## GitHub Pages
-
-The workflow runs `npm ci`, the production checks, and content tests before uploading only `_site/`. It deploys on pushes to `main` or `master`, or manual dispatch. In the repository’s Pages settings, choose **GitHub Actions** as the source.
-
-`CNAME` preserves `carruc.eu`; the site assumes deployment at this domain’s root. DNS and GitHub’s custom-domain/HTTPS settings must point to the Pages site. If changing domains, update both `CNAME` and `site.url`. The build generates canonical metadata, `/feed.xml`, `/sitemap.xml`, and `/404.html`; the 404 uses root-relative links for nested missing URLs.
-
-## Attribution
-
-Clarity was designed by [Shikun Liu](https://shikun.io/). Its attribution remains in the shared footer. See `LICENSE` for the original template’s CC BY-SA 4.0 license and bundled font/icon licenses for asset-specific terms.
-
-## Detail-page sidebar
-
-Article and research/project detail pages share the home page’s left-column width. The sidebar shows your photo by default, or the entry’s `image` and `imageAlt` when supplied. Images keep their natural proportions and transparency, so transparent PNG illustrations work without a background or cropping. The section index below the image links to Markdown `##` and `###` headings; set `toc: false` to disable it. The section index stays visible while scrolling on desktop, with its own scrolling for long lists. On small screens the sidebar stacks above the article and the index scrolls with the page.
-
-## Research presentation components
-
-Set `researchModules: true` on an entry to load the scoped research CSS and JavaScript only there. In Markdown, import the Nunjucks macros:
-
-```njk
-{% from "components/research.njk" import figure, selector, comparison, gallery %}
-{{ figure('/assets/figures/example.svg', 'Description', 'Caption', 'gray') }}
-```
-
-Figure tones are `gray`, `gradient`, and `plain`. Pass `small` as the optional fifth argument to center a figure at a maximum width of 280px. Wrap figures in `<div class="figure-grid">` for a responsive grid. Selectors and galleries accept a label and a list of `{title, src, alt, caption}` objects. Comparisons accept two such objects and a range-control label; use images with matching dimensions and alignment. See `src/research/draft-project.md` for working examples. Widgets can repeat on the same page without shared IDs. Galleries use explicit buttons and never autoplay; selectors and comparison sliders support keyboard operation. Diagrams and numeric results in the draft are illustrative only.
-
-`assets/scripts/main.js` now contains the reusable scoped widgets, replacing the original global slideshow/video handlers. The unused `clarity/clarity.js` and `assets/scripts/navbar.js` are retained as original demo references and are not loaded; the former is specific to Google Parti, while navigation is handled by our own `toc.js`. Native HTML video controls can be used for future video content without restoring those global handlers.
-
-## Table captions
-
-Put a paragraph beginning `Table:` immediately after a Markdown table, separated by a blank line. It becomes a semantic caption beneath that table, numbered automatically in page order (Table 1, Table 2, …). Emphasis and links work inside captions. Tables without a caption remain unchanged and do not consume a number. See the draft project for examples.
-
-## Page language
-
-Set `lang: it` or `lang: en-GB` in article/project front matter. A compact 🇮🇹 or 🇬🇧 badge appears in a subtle gray circle beside the title in listings and detail pages, with an accessible language label. Entries default to English. The UWB project summary is based on the linked source report; it keeps fixed-split, cross-validation, and exploratory results separate.
+Pushes to `main` (or `master`) build and deploy `_site/` to GitHub Pages via `.github/workflows/static.yml`, pinned to Typst `0.15.1`.

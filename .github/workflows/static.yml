@@ -18,13 +18,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: typst-community/setup-typst@v5
         with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - run: npm run check
-      - run: npm test
+          typst-version: "0.15.1"
+      - run: make build
+      - run: python3 scripts/check.py _site
       - uses: actions/configure-pages@v4
       - uses: actions/upload-pages-artifact@v3
         with:
